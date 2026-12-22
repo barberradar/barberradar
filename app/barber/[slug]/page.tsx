@@ -380,41 +380,62 @@ const day = getNextDateForDay(slot.day);
 
   return groups;
 }, {} as Record<string, any[]>);
+const isSlotBooked = (day: string, time: string) =>
+  (bookedTimesByDay[day] ?? []).some(
+    (bookedTime) => normalizeTime(bookedTime) === normalizeTime(time)
+  );
+const [availabilityStatus, setAvailabilityStatus] = useState<
+  "loading" | "ready" | "error"
+>("loading");
 
 useEffect(() => {
+  let cancelled = false;
+
   const loadAllBookedTimes = async () => {
-    const supabase = createClient();
-    const days = Object.keys(availabilityByDay);
+    setAvailabilityStatus("loading");
 
-    const entries = await Promise.all(
-      days.map(async (day) => {
-        const { data, error } = await supabase.rpc("get_booked_times", {
-          p_barber: slug,
-          p_date: day,
-        });
+    try {
+      const supabase = createClient();
+      const days = Object.keys(availabilityByDay);
 
+      const entries = await Promise.all(
+        days.map(async (day) => {
+          const { data, error } = await supabase.rpc("get_booked_times", {
+            p_barber: slug,
+            p_date: day,
+          });
 
-        if (error) {
-          console.error("Error loading booked times:", error);
-          return [day, []] as const;
-        }
+          if (error) throw error;
 
-        const times = (data ?? []).map(
-          (row: { booked_time: string }) => row.booked_time
-        );
+          const times = (data ?? []).map(
+            (row: { booked_time: string }) => row.booked_time
+          );
 
-        return [day, times] as const;
-      })
-    );
+          return [day, times] as const;
+        })
+      );
 
-    setBookedTimesByDay(Object.fromEntries(entries));
+      if (cancelled) return;
+      setBookedTimesByDay(Object.fromEntries(entries));
+      setAvailabilityStatus("ready");
+    } catch (error) {
+      if (cancelled) return;
+      console.error("Error loading booked times:", error);
+      setAvailabilityStatus("error");
+    }
   };
 
-  if (Object.keys(availabilityByDay).length > 0) {
-    loadAllBookedTimes();
-  }
-}, [slug, dbAvailability]);
+  void loadAllBookedTimes();
 
+  return () => {
+    cancelled = true;
+  };
+}, [slug, dbAvailability]);
+const hasOpenSlots =
+  availabilityStatus === "ready" &&
+  Object.entries(availabilityByDay).some(([day, slots]) =>
+    (slots as { time: string }[]).some((slot) => !isSlotBooked(day, slot.time))
+  );
 const getTimeAgo = (dateString: string) => {
   const now = new Date();
   const created = new Date(dateString);
@@ -568,15 +589,21 @@ return (
         Availability
       </p>
    <h2 className="mt-2 text-2xl font-bold">
-  {dbAvailability.length > 0
-  ? "Available This Week"
-  : "No Availability"}
+  {availabilityStatus === "loading"
+  ? "Checking availability…"
+  : availabilityStatus === "error"
+    ? "Couldn’t check availability"
+    : hasOpenSlots
+      ? "Available This Week"
+      : "No Open Times"}
 </h2>
     </div>
 
-    <span className="text-sm font-semibold text-green-400">
-      🟢 Open
-    </span>
+   {hasOpenSlots && (
+  <span className="text-sm font-semibold text-green-400">
+    🟢 Open
+  </span>
+)}
   </div>
 
 
@@ -596,17 +623,16 @@ return (
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {daySlots.map((slot) => {
           const time = slot.time;
- const isBooked = (bookedTimesByDay[day] ?? []).some(
-  (bookedTime) => normalizeTime(bookedTime) === normalizeTime(time)
-);
+const isBooked = isSlotBooked(day, time);
+const isDisabled = availabilityStatus !== "ready" || isBooked;
 
           return (
             <button
               key={slot.id}
               type="button"
-              disabled={isBooked}
+              disabled={isDisabled}
               onClick={() => {
-                if (isBooked) return;
+                if (isDisabled) return;
 
                 setSelectedDate(day);
                 setSelectedTime(time);
