@@ -92,7 +92,7 @@ const formatBookingDate = (dateString: string) =>
   });
 export default function BarberProfilePage() {
   const [showBooking, setShowBooking] = useState(false);
-    const [selectedService, setSelectedService] = useState("Haircut");
+const [selectedService, setSelectedService] = useState("");
   const [selectedTime, setSelectedTime] = useState("2:00 PM");
     const [selectedDate, setSelectedDate] = useState("Wed 12");
    const [bookedTimesByDay, setBookedTimesByDay] = useState<
@@ -193,6 +193,11 @@ useEffect(() => {
 }, [searchParams]);
 
 const saveBooking = async () => {
+  if (!hasValidService) {
+  alert("Please choose a service offered by this barber.");
+  setShowConfirmation(false);
+  return;
+}
   if (
     !selectedDate ||
     !selectedTime ||
@@ -347,21 +352,31 @@ const profile =
 
 const profileName = dbProfile?.name || profile?.name || "Barber";
 const profileLocation = dbProfile?.location || profile?.city || "";
+const hasValidService =
+  !profileLoading &&
+  (dbServices.length > 0
+    ? dbServices.some(
+        (service) => service.service_name === selectedService
+      )
+    : (profile?.services ?? []).some(
+        (service) => service.name === selectedService
+      ));
 
 const bookedStyle = searchParams.get("style");
 const bookedBarber = searchParams.get("barber");
- useEffect(() => {
-  if (searchParams.get("resumeBooking") === "true") return;
-  const style = bookedStyle?.toLowerCase() ?? "";
+useEffect(() => {
+  if (profileLoading) return;
 
-  if (style.includes("beard")) {
-    setSelectedService("Haircut + Beard");
-  } else if (style.includes("kid")) {
-    setSelectedService("Kids Cut");
-  } else {
-    setSelectedService("Haircut");
-  }
-}, [bookedStyle]);
+  const serviceNames =
+    dbServices.length > 0
+      ? dbServices.map((service) => service.service_name)
+      : (profile?.services ?? []).map((service) => service.name);
+
+  setSelectedService((current) => {
+    if (serviceNames.includes(current)) return current;
+    return serviceNames.length === 1 ? serviceNames[0] : "";
+  });
+}, [profileLoading, dbServices, profile?.services]);
 const availabilityByDay = dbAvailability.reduce((groups, slot) => {
 const day = getNextDateForDay(slot.day);
     if (isPastTimeSlot(day, slot.time)) {
@@ -861,7 +876,7 @@ return (
 
   <button
   disabled={
-    !selectedService || !selectedDate || !selectedTime ||
+    !hasValidService || !selectedDate || !selectedTime ||
     isPastTimeSlot(selectedDate, selectedTime) ||
     (bookedTimesByDay[selectedDate] ?? []).some(
       (time) => normalizeTime(time) === normalizeTime(selectedTime)
