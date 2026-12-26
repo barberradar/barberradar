@@ -551,7 +551,12 @@ if (newStatus === "no_show") {
 }
   const { error } = await supabase
     .from("bookings")
-    .update({ status: newStatus })
+  .update({
+  status: newStatus,
+  ...(newStatus === "cancelled"
+    ? { cancelled_by: "barber" }
+    : {}),
+})
     .eq("id", bookingId);
 
   if (error) {

@@ -92,7 +92,10 @@ const cancelBooking = async (bookingId: string | number) => {
 
   const { error } = await supabase
     .from("bookings")
-    .update({ status: "cancelled" })
+  .update({
+  status: "cancelled",
+  cancelled_by: "customer",
+})
     .eq("id", bookingId);
 
   if (error) {
