@@ -691,7 +691,7 @@ const earnings = bookings
     ← Home
   </a>
 
-<NotificationBell showBookingsLink={false} />
+<NotificationBell showBookingsLink={false} role="barber" />
 
   <button
     onClick={signOut}

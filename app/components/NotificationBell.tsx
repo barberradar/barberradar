@@ -5,8 +5,10 @@ import { createClient } from "../../utils/supabase/client";
 
 export default function NotificationBell({
   showBookingsLink = true,
+  role = "customer",
 }: {
   showBookingsLink?: boolean;
+  role?: "barber" | "customer";
 }) {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -27,11 +29,17 @@ export default function NotificationBell({
 
       setIsLoggedIn(true);
 
-      const { data, error } = await supabase
-        .from("notifications")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
+     const { data, error } = await supabase
+  .from("notifications")
+  .select("*")
+  .eq("user_id", user.id)
+  .in(
+    "type",
+    role === "barber"
+      ? ["new_booking", "customer_cancelled"]
+      : ["booking_confirmed", "booking_cancelled"]
+  )
+  .order("created_at", { ascending: false });
 
       if (error) {
         console.error("Error loading notifications:", error);
@@ -41,8 +49,8 @@ export default function NotificationBell({
       setNotifications(data || []);
     };
 
-    loadNotifications();
-  }, []);
+       loadNotifications();
+  }, [role]);
 
   const unreadCount = notifications.filter(
     (notification) => !notification.read
@@ -93,9 +101,15 @@ export default function NotificationBell({
   if (!user) return;
 
   const { error } = await supabase
-    .from("notifications")
-    .delete()
-    .eq("user_id", user.id);
+  .from("notifications")
+  .delete()
+  .eq("user_id", user.id)
+  .in(
+    "type",
+    role === "barber"
+      ? ["new_booking", "customer_cancelled"]
+      : ["booking_confirmed", "booking_cancelled"]
+  );
 
   if (error) {
     console.error("Error clearing notifications:", error);
