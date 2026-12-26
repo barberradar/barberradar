@@ -60,6 +60,7 @@ const { data: notificationData, error: notificationError } =
     .from("notifications")
     .select("*")
     .eq("user_id", user.id)
+    .in("type", ["booking_confirmed", "booking_cancelled"])
     .order("created_at", { ascending: false });
 
 if (notificationError) {
@@ -125,9 +126,10 @@ const cancelBooking = async (bookingId: string | number) => {
   if (unreadIds.length === 0) return;
 
   const { error } = await supabase
-    .from("notifications")
-    .update({ read: true })
-    .in("id", unreadIds);
+  .from("notifications")
+  .update({ read: true })
+  .in("id", unreadIds)
+  .in("type", ["booking_confirmed", "booking_cancelled"]);
 
   if (error) {
     console.error("Error marking notifications as read:", error);
